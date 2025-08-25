@@ -1,0 +1,159 @@
+﻿@page "/SurahQuranList"
+@using static ProjectTaskUI.Pages.SurahQuran.AddSurahQuran
+
+<div class="row">
+    <div class="col-12">
+        <div class="card card-custom card-stretch gutter-b">
+
+            <!-- Card Header -->
+            <div class="card-header border-0 py-5 d-flex justify-content-between align-items-center">
+                <h3 class="card-title mb-0">
+                    <span class="label label-xl label-inline font-weight-bolder label-rounded"
+                          style="background-color:#066d76; color: white;">
+                        السور
+                    </span>
+                </h3>
+                <a href="/AddSurahQuran" class="btn btn-outline-info font-weight-bolder font-size-sm">
+                    + إضافة جديد
+                </a>
+            </div>
+
+            <!-- Card Body -->
+            <div class="card-body">
+
+                <!-- Search Row -->
+                @if (IsFehres)
+                {
+                    <div class="row mb-4">
+                        <div class="col-md-8">
+                            <InputText @bind-Value="SearchKeyword"
+                                       class="form-control form-control-lg"
+                                       placeholder="ابحث باسم التاسك..." />
+                        </div>
+                        <div class="col-md-4">
+                            <button class="btn btn-lg w-100 text-white" style="background-color:#287D5A" @onclick="SearchTasks">
+                                بحث
+                            </button>
+                        </div>
+                    </div>
+                }
+                
+
+                <!-- Table -->
+                @if (IsFehres)
+                {
+                    <div class="table-responsive">
+                        <table class="table table-bordered text-center align-middle mb-0">
+                            <thead style="background-color:#287D5A" class="text-white">
+                                <tr>
+                                    <th style="width: 25%;">الاسم</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (SurahQuran != null && SurahQuran.Any())
+                                {
+                                    foreach (var task in SurahQuran)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <a @onclick="()=>Display(task.Id)">
+                                                    @task.Name
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="4">لا توجد نتائج لعرضها حالياً.</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                }
+                @if (IsSurahQuran)
+                {
+                    <div class="container mt-5">
+                        <div class="card shadow">
+                            <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                                <h3 class="card-title mb-0">سورة : @SurahQuran.FirstOrDefault(x => x.Id == SelectedId)?.Name</h3>
+                                <a @onclick="Back" class="btn btn-light btn-sm">← الرجوع إلى الفهرس</a>
+                            </div>
+
+                            <div class="card-body" style="direction: rtl; text-align: right; font-family: 'Amiri', serif; font-size: 1.5rem; line-height: 2;">
+                                @SurahQuran.FirstOrDefault(x => x.Id == SelectedId)?.Content
+                            </div>
+                        </div>
+                    </div>
+                }
+
+            </div> <!-- End card-body -->
+
+        </div>
+    </div>
+</div>
+
+
+
+
+
+@inject IHttpClientFactory ClientFactory
+@inject NavigationManager NavigationManager
+@code {
+    [Parameter]
+    public int? CurrentPage { get; set; }
+    public bool IsFehres { get; set; } = true;
+    public bool IsSurahQuran { get; set; } = false;
+    public int SelectedId { get; set; }
+    private const int ItemsPerPage = 10;
+    private int TotalPages { get; set; }
+    private List<AddSurahQuranVM> SurahQuran { get; set; } = new List<AddSurahQuranVM>();
+    private string SuccessMessage { get; set; }
+    private string SearchKeyword { get; set; } = string.Empty;
+
+    private string ErrorMessage { get; set; }
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            using (var client = ClientFactory.CreateClient("Auth"))
+            {
+                SurahQuran = await client.GetFromJsonAsync<List<AddSurahQuranVM>>("api/SurahQuran/GetAllSurahs");
+            }
+        }
+        catch (Exception ex)
+        {
+        }
+    }
+
+    private async Task SearchTasks()
+    {
+        if (string.IsNullOrWhiteSpace(SearchKeyword))
+        {
+            using (var client = ClientFactory.CreateClient("Auth"))
+            {
+                SurahQuran = await client.GetFromJsonAsync<List<AddSurahQuranVM>>("api/SurahQuran/GetAllSurahs");
+            }
+        }
+        else
+        {
+            SurahQuran = SurahQuran
+                .Where(t => t.Name != null && t.Name.Contains(SearchKeyword, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+    }
+    private async Task Display(int id)
+    {
+        SelectedId = id;
+        IsSurahQuran=true;
+        IsFehres=false;
+    }
+    private async Task Back()
+    {
+        IsSurahQuran = false;
+        IsFehres = true;
+    }
+}

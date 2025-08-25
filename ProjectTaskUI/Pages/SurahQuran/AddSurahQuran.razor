@@ -1,0 +1,91 @@
+﻿@page "/AddSurahQuran"
+
+<EditForm Model="Model" OnValidSubmit="Submit">
+    <DataAnnotationsValidator />
+    <div class="card card-custom gutter-b example example-compact">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="card-title">السور</h3>
+            <div class="card-toolbar">
+                <button type="submit" class="btn btn-primary btn-lg mr-2">حفظ</button>
+                <a href="/SurahQuranList" class="btn btn-secondary btn-lg">إلغاء</a>
+            </div>
+        </div>
+
+        <div class="card-body text-right">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="mb-4">
+                        <label for="projectName" class="form-label">اسم السورة</label>
+                        <InputText @bind-Value="Model.Name"
+                                   id="projectName"
+                                   class="form-control form-control-lg"
+                                   placeholder="اسم السورة" />
+                        <ValidationMessage For="() => Model.Name" class="text-danger" />
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="mb-4">
+                        <label for="projectDescription" class="form-label">السورة</label>
+                        <InputText @bind-Value="Model.Content"
+                                   id="projectDescription"
+                                   class="form-control form-control-lg"
+                                   placeholder="أدخل السورة" />
+                        <ValidationMessage For="() => Model.Content" class="text-danger" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</EditForm>
+
+
+
+
+@inject NavigationManager Navigation
+@inject IHttpClientFactory ClientFactory
+@code {
+    [SupplyParameterFromForm]
+    private AddSurahQuranVM Model { get; set; } = new();
+    private string SuccessMessage { get; set; }
+
+    private string ErrorMessage { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+
+    }
+    private async Task Submit()
+    {
+        try
+        {
+
+            using (var client = ClientFactory.CreateClient("Auth"))
+            {
+                var result = await client.PostAsJsonAsync("api/SurahQuran/AddSurah", Model);
+
+                if (result.IsSuccessStatusCode)
+                {
+                    SuccessMessage = $"تم الإضافة بنجاح";
+                    ErrorMessage = null;
+                    Navigation.NavigateTo("/SurahQuranList");
+                }
+                else
+                {
+                }
+
+            }
+
+        }
+        catch (Exception ex)
+        {
+            var message = ex.Message;
+        }
+    }
+    public class AddSurahQuranVM
+    {
+        public int Id { get; set; }
+        public string Name { get; set; }
+        public string Content { get; set; }
+    }
+}

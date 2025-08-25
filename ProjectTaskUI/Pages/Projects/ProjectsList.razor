@@ -1,0 +1,186 @@
+﻿@page "/ProjectsList"
+@using static ProjectTaskUI.Pages.Tasks.AddTask
+@using static ProjectTaskUI.Pages.Projects.AddProject
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
+
+<div class="row">
+    <div class="col-12">
+        <div class="card card-custom card-stretch gutter-b">
+            <!-- Card Header -->
+            <div class="card-header border-0 py-5 d-flex justify-content-between align-items-center">
+                <h3 class="card-title mb-0">
+                    <span class="label label-xl label-inline font-weight-bolder label-rounded"
+                          style="background-color:#066d76; color: white;">
+                        المشاريع
+                    </span>
+                </h3>
+                <a href="/AddProject" class="btn btn-outline-info font-weight-bolder font-size-sm">
+                    + إضافة جديد
+                </a>
+            </div>
+
+            <!-- Table -->
+            <div class="table-responsive">
+                <table class="table table-bordered text-center align-middle mb-0">
+                    <thead style="background-color:#287D5A" class="text-white">
+                        <tr>
+                            <th style="width: 30%;">الاسم</th>
+                            <th style="width: 40%;">الوصف</th>
+                            <th style="width: 30%;">الإجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Projects != null && Projects.Any())
+                        {
+                            foreach (var project in Projects)
+                            {
+                                <tr>
+                                    <td>@project.Name</td>
+                                    <td>@project.Description</td>
+                                    <td>
+                                        <div class="d-flex justify-content-center gap-2">
+                                            <a class="btn btn-sm btn-warning" @onclick="()=>DiplayTasks(project.Id)">
+                                                 عرض التاسكات
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="3">لا توجد مشاريع حالياً.</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="row">
+                @if (IsDisplayTasks)
+                {
+                    <div style="display: flex; justify-content: center; align-items: center; margin-top: 20px; gap: 10px;">
+                        <h6 style="margin: 0;">
+                            تاسكات مشروع : @Projects.FirstOrDefault(x => x.Id == ProjectId)?.Name
+                        </h6>
+                        <a @onclick="Hide" style="cursor: pointer; font-size: 24px; color: #287D5A;">
+                            <i class="fa-solid fa-circle-minus"
+                               style="transition: color 0.3s;"
+                               onmouseover="this.style.color='#FF4C4C'"
+                               onmouseout="this.style.color='#287D5A'">
+                            </i>
+                        </a>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-bordered text-center align-middle mb-0">
+                            <thead style="background-color:#287D5A" class="text-white">
+                                <tr>
+                                    <th style="width: 25%;">اسم التاسك</th>
+                                    <th style="width: 25%;">التاريخ</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (Tasks != null && Tasks.Any())
+                                {
+                                    foreach (var task in Tasks)
+                                    {
+                                        <tr>
+                                            <td>@task.Name</td>
+
+                                            <td>@task.Date?.ToString("dd/MM/yyyy")</td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="4">لا توجد نتائج لعرضها حالياً.</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+
+
+@inject IHttpClientFactory ClientFactory
+@inject NavigationManager NavigationManager
+@code {
+    [Parameter]
+    public int? CurrentPage { get; set; }
+    public bool IsDisplayTasks { get; set; } = false;
+    private const int ItemsPerPage = 10;
+    private int TotalPages { get; set; }
+    private List<AddProjectVM> Projects { get; set; } = new List<AddProjectVM>();
+    private List<AddTaskVM> Tasks { get; set; } = new List<AddTaskVM>();
+    private string SuccessMessage { get; set; }
+    public int ProjectId { get; set; }
+    private string ErrorMessage { get; set; }
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            using (var client = ClientFactory.CreateClient("Auth"))
+            {
+                Projects = await client.GetFromJsonAsync<List<AddProjectVM>>("api/Projects/GetAllProjects");
+            }
+        }
+        catch (Exception ex)
+        {
+        }
+    }
+    private async Task DeleteCity(int id)
+    {
+        try
+        {
+            using (var client = ClientFactory.CreateClient("Auth"))
+            {
+                var response = await client.PostAsJsonAsync($"api/City/DeleteCity/{id}", id);
+                if (response.IsSuccessStatusCode)
+                {
+
+                    SuccessMessage = "تم الحذف بنجاح";
+                    NavigationManager.Refresh();
+                }
+                else
+                {
+                    var errorMessage = await response.Content.ReadAsStringAsync();
+                    ErrorMessage = "لم يتم الحذف لانه مرتبط بعناصر اخري ";
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            // Log the exception or handle it as needed
+            // Console.WriteLine($"Exception occurred: {ex.Message}");
+        }
+    }
+    public async Task DiplayTasks(int id)
+    {
+        try
+        {
+            ProjectId = id;
+            using (var client = ClientFactory.CreateClient("Auth"))
+            {
+                Tasks = await client.GetFromJsonAsync<List<AddTaskVM>>($"api/Tasks/GetAllTasksByProjectId?Id={id}");
+            }
+            IsDisplayTasks = true;
+        }
+        catch (Exception ex)
+        {
+        }
+    }
+    public async Task Hide()
+    {
+        IsDisplayTasks = false;
+    }
+}

@@ -1,0 +1,159 @@
+﻿@page "/TasksList"
+@using static ProjectTaskUI.Pages.Tasks.AddTask
+@using static ProjectTaskUI.Pages.Projects.AddProject
+
+<div class="row">
+    <div class="col-12">
+        <div class="card card-custom card-stretch gutter-b">
+
+            <!-- Card Header -->
+            <div class="card-header border-0 py-5 d-flex justify-content-between align-items-center">
+                <h3 class="card-title mb-0">
+                    <span class="label label-xl label-inline font-weight-bolder label-rounded"
+                          style="background-color:#066d76; color: white;">
+                        التاسكات
+                    </span>
+                </h3>
+                <a href="/AddTask" class="btn btn-outline-info font-weight-bolder font-size-sm">
+                    + إضافة جديد
+                </a>
+            </div>
+
+            <!-- Card Body -->
+            <div class="card-body">
+
+                <!-- Search Row -->
+                <div class="row mb-4">
+                    <div class="col-md-8">
+                        <InputText @bind-Value="SearchKeyword"
+                                   class="form-control form-control-lg"
+                                   placeholder="ابحث باسم التاسك..." />
+                    </div>
+                    <div class="col-md-4">
+                        <button class="btn btn-lg w-100 text-white" style="background-color:#287D5A" @onclick="SearchTasks">
+                            بحث
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Table -->
+                <div class="table-responsive">
+                    <table class="table table-bordered text-center align-middle mb-0">
+                        <thead style="background-color:#287D5A" class="text-white">
+                            <tr>
+                                <th style="width: 25%;">الاسم</th>
+                                <th style="width: 25%;">التاريخ</th>
+                                <th style="width: 25%;">المشروع</th>
+                                <th style="width: 25%;">الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Tasks != null && Tasks.Any())
+                            {
+                                foreach (var task in Tasks)
+                                {
+                                    <tr>
+                                        <td>@task.Name</td>
+                                        <td>@task.Date?.ToString("dd/MM/yyyy")</td>
+                                        <td>@Projects.FirstOrDefault(x => x.Id == task.ProjectId)?.Name</td>
+                                        <td>
+                                            <div class="d-flex justify-content-center gap-2">
+                                                <a href="EditTask/@task.Id" class="btn btn-sm btn-warning">
+                                                    <i class="fas fa-pencil-alt"></i> تعديل
+                                                </a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td colspan="4">لا توجد نتائج لعرضها حالياً.</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+            </div> <!-- End card-body -->
+
+        </div>
+    </div>
+</div>
+
+
+
+
+
+@inject IHttpClientFactory ClientFactory
+@inject NavigationManager NavigationManager
+@code {
+    [Parameter]
+    public int? CurrentPage { get; set; }
+
+    private const int ItemsPerPage = 10;
+    private int TotalPages { get; set; }
+    private List<AddProjectVM> Projects { get; set; } = new List<AddProjectVM>();
+    private List<AddTaskVM> Tasks { get; set; } = new List<AddTaskVM>();
+    private string SuccessMessage { get; set; }
+    private string SearchKeyword { get; set; } = string.Empty;
+
+    private string ErrorMessage { get; set; }
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            using (var client = ClientFactory.CreateClient("Auth"))
+            {
+                Projects = await client.GetFromJsonAsync<List<AddProjectVM>>("api/Projects/GetAllProjects");
+                Tasks = await client.GetFromJsonAsync<List<AddTaskVM>>("api/Tasks/GetAllTasks");
+            }
+        }
+        catch (Exception ex)
+        {
+        }
+    }
+    private async Task DeleteCity(int id)
+    {
+        try
+        {
+            using (var client = ClientFactory.CreateClient("Auth"))
+            {
+                var response = await client.PostAsJsonAsync($"api/City/DeleteCity/{id}", id);
+                if (response.IsSuccessStatusCode)
+                {
+
+                    SuccessMessage = "تم الحذف بنجاح";
+                    NavigationManager.Refresh();
+                }
+                else
+                {
+                    var errorMessage = await response.Content.ReadAsStringAsync();
+                    ErrorMessage = "لم يتم الحذف لانه مرتبط بعناصر اخري ";
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            // Log the exception or handle it as needed
+            // Console.WriteLine($"Exception occurred: {ex.Message}");
+        }
+    }
+    private async Task SearchTasks()
+    {
+        if (string.IsNullOrWhiteSpace(SearchKeyword))
+        {
+            using (var client = ClientFactory.CreateClient("Auth"))
+            {
+                Tasks = await client.GetFromJsonAsync<List<AddTaskVM>>("api/Tasks/GetAllTasks");
+            }
+        }
+        else
+        {
+            Tasks = Tasks
+                .Where(t => t.Name != null && t.Name.Contains(SearchKeyword, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+    }
+}
